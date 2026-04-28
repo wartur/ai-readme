@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "powershell",
+            "command": "docker exec -i ai-readme-php-1 php /var/www/html/.claude/hooks/check_ai_readme.php",
+            "statusMessage": "Проверка _ai_readme.md..."
+          }
+        ]
+      }
+    ]
+  }
+}

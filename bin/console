@@ -1,0 +1,61 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+
+spl_autoload_register(function (string $class) use ($root): void {
+    $map = [
+        'App\\Core\\Migration\\' => $root . '/core/Migration/',
+        'App\\Migrations\\'      => $root . '/migrations/',
+        'App\\Core\\'            => $root . '/core/',
+    ];
+
+    foreach ($map as $prefix => $dir) {
+        if (str_starts_with($class, $prefix)) {
+            $file = $dir . substr($class, strlen($prefix)) . '.php';
+            if (file_exists($file)) {
+                require $file;
+            }
+            return;
+        }
+    }
+});
+
+use App\Core\Database;
+use App\Core\Migration\MigrationRepository;
+use App\Core\Migration\MigrationRunner;
+
+$command = $argv[1] ?? null;
+$steps   = (int) ($argv[2] ?? 1);
+
+$commands = ['migrate:up', 'migrate:down', 'migrate:status'];
+
+if (!in_array($command, $commands, true)) {
+    echo "Usage:\n";
+    echo "  php bin/console migrate:up              Apply all pending migrations\n";
+    echo "  php bin/console migrate:down [steps]    Revert last N migrations (default: 1)\n";
+    echo "  php bin/console migrate:status          Show migration status\n";
+    exit(1);
+}
+
+try {
+    $pdo        = Database::connect();
+    $repository = new MigrationRepository($pdo);
+    $repository->ensureTable();
+
+    $runner = new MigrationRunner($pdo, $repository, $root . '/migrations');
+    $runner->load();
+
+    echo "\n";
+    match ($command) {
+        'migrate:up'     => $runner->up(),
+        'migrate:down'   => $runner->down($steps > 0 ? $steps : 1),
+        'migrate:status' => $runner->status(),
+    };
+    echo "\n";
+} catch (Throwable $e) {
+    echo "Fatal: {$e->getMessage()}\n";
+    exit(1);
+}
